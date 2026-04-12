@@ -17,8 +17,21 @@ const OPENROUTER_API_URL = "https://openrouter.ai/api/v1/chat/completions";
 const OPENROUTER_MODEL = import.meta.env.VITE_OPENROUTER_MODEL || "google/gemini-3.1-flash-lite-preview";
 const OPENROUTER_API_KEY = import.meta.env.VITE_OPENROUTER_API_KEY || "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";
 
-// Inicializar Google AI si hay clave - Usando la versión de producción del SDK para navegadores
-const genAI = GOOGLE_API_KEY ? new GoogleGenerativeAI(GOOGLE_API_KEY) : null;
+// Instancia perezosa (lazy) para evitar bloqueos en el inicio de la app
+let genAIInstance: any = null;
+
+const getGenAI = () => {
+    if (genAIInstance) return genAIInstance;
+    if (GOOGLE_API_KEY) {
+        try {
+            genAIInstance = new GoogleGenerativeAI(GOOGLE_API_KEY);
+            return genAIInstance;
+        } catch (e) {
+            console.error("[VIDDA] Error al inicializar Google AI:", e);
+        }
+    }
+    return null;
+};
 
 console.log("[VIDDA] Mentor Service Initialized - Version 4.1.0 (Gemini 3.1 Flash-Lite)");
 const MENTOR_SYSTEM_PROMPT = `# ROL Y OBJETIVO PRINCIPAL
@@ -118,12 +131,13 @@ const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
 async function chatWithAI(messages: any[], temperature = 0.7, max_tokens = 600) {
     // PRIORIDAD 1: GOOGLE GENERATIVE AI SDK (NATIVO - OPTIMIZADO PARA WEB)
-    if (genAI) {
+    const aiInstance = getGenAI();
+    if (aiInstance) {
         try {
             console.log("[VIDDA] Usando Google Generative AI SDK (Nativo)...");
             
             // Usar gemini-1.5-flash para máxima velocidad y estabilidad en producción
-            const model = genAI.getGenerativeModel({ 
+            const model = aiInstance.getGenerativeModel({ 
                 model: "gemini-1.5-flash",
                 systemInstruction: MENTOR_SYSTEM_PROMPT + "\n\nREGLA DE ORO: Evita muros de texto. Sé pedagógico pero breve. Eres El Guía, un mentor católico."
             });

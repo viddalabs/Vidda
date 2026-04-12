@@ -128,10 +128,27 @@
         .glow-gold { box-shadow: 0 0 20px rgba(200, 168, 112, 0.25); }
     </style>
     <link rel="stylesheet" href="/index.css">
+    <!-- Shims para compatibilidad en Android WebView -->
+    <script>
+        window.global = window;
+        window.process = { 
+            env: { NODE_ENV: 'production' },
+            nextTick: (cb) => setTimeout(cb, 0),
+            browser: true 
+        };
+    </script>
     <script>
         // Diagnóstico básico
         window.onerror = function (msg, url, line, col, error) {
-            console.error('Error: ' + msg + ' (L' + line + ')');
+            console.error('[VIDDA ERROR] ' + msg + ' (L' + line + ')');
+            const root = document.getElementById('root');
+            if (root && root.innerHTML.includes('Iniciando Vidda...')) {
+                root.innerHTML = '<div style="padding:20px; color:white; font-family:sans-serif; text-align:center;">' +
+                    '<h2>Error al Iniciar</h2>' +
+                    '<p style="color:#C8A870; font-size:12px;">' + msg + '</p>' +
+                    '<button onclick="location.reload()" style="background:#C8A870; border:none; padding:10px 20px; border-radius:8px; margin-top:10px;">Reintentar</button>' +
+                    '</div>';
+            }
             return false;
         };
     </script>
