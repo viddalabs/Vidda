@@ -660,159 +660,89 @@ export const CircleChatScreen: React.FC = () => {
                             <div className="flex flex-col items-center justify-center h-full text-center gap-10 animate-in fade-in zoom-in duration-1000">
                                 {/* Pure Empty State */}
                             </div>
-                        ) : messageGroups.map((group, gIdx) => (
-                    <div key={gIdx} className="space-y-6">
-                        {/* Date Separator: Floating Glass Pill */}
-                        <div className="flex justify-center my-8">
-                            <div className="bg-white/[0.03] backdrop-blur-xl px-5 py-1.5 rounded-full border border-white/5 shadow-lg">
-                                <span className="text-[9px] font-bold text-white/40 uppercase tracking-[0.3em]">{group.date}</span>
-                            </div>
-                        </div>
+                        ) : (
+                            messageGroups.map((group, gIdx) => (
+                                <div key={gIdx} className="space-y-6">
+                                    {/* Date Separator: Floating Glass Pill */}
+                                    <div className="flex justify-center my-8">
+                                        <div className="bg-white/[0.03] backdrop-blur-xl px-5 py-1.5 rounded-full border border-white/5 shadow-lg">
+                                            <span className="text-[9px] font-bold text-white/40 uppercase tracking-[0.3em]">{group.date}</span>
+                                        </div>
+                                    </div>
 
-                        {group.messages.map(msg => (
-                            <div key={msg.id} className={`flex flex-col ${msg.isMe ? 'items-end' : 'items-start'} mb-2 scale-in relative`}>
-                                <div className={`
-                                    max-w-[88%] relative shadow-2xl transition-all duration-500
-                                    ${msg.isMe 
-                                        ? `glass-panel-gold !bg-sacred-gold/10 text-white rounded-[20px] rounded-tr-[4px] bubble-tail-r` 
-                                        : `glass-panel-glow text-white/90 rounded-[20px] rounded-tl-[4px] bubble-tail-l`
-                                    }
-                                    ${msg.type === 'text' ? 'p-3 px-4' : 'p-2'}
-                                `}>
-                                    {/* Sender Name in groups */}
-                                    {!msg.isMe && circle?.type === 'group' && (
-                                        <p className="text-[9px] font-bold text-sacred-gold/60 uppercase tracking-widest mb-1.5 ml-1">{msg.senderName}</p>
-                                    )}
-                                    
-                                    {msg.type === 'text' && (
-                                        <div className="flex flex-wrap items-end gap-x-6 gap-y-1">
-                                            <p className="text-[16px] leading-relaxed py-0.5 min-w-[50px] font-serif italic">
-                                                {msg.text}
-                                            </p>
-                                            <div className="ml-auto flex items-center gap-1.5 pb-0.5">
-                                                <span className="text-[10px] text-white/30 font-medium whitespace-nowrap">
-                                                    {msg.timestamp?.toDate ? msg.timestamp.toDate().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false }) : '..:..'}
-                                                </span>
-                                                {msg.isMe && (
-                                                    msg.status === 'read' ? <CheckCheck size={14} className="text-sacred-gold" /> :
-                                                    msg.status === 'delivered' ? <CheckCheck size={14} className="text-white/40" /> :
-                                                    <Check size={14} className="text-white/40" />
+                                    {group.messages.map(msg => (
+                                        <div key={msg.id} className={`flex flex-col ${msg.isMe ? 'items-end' : 'items-start'} mb-2 scale-in relative`}>
+                                            <div className={`
+                                                max-w-[88%] relative shadow-2xl transition-all duration-500
+                                                ${msg.isMe 
+                                                    ? `glass-panel-gold !bg-sacred-gold/10 text-white rounded-[20px] rounded-tr-[4px] bubble-tail-r` 
+                                                    : `glass-panel-glow text-white/90 rounded-[20px] rounded-tl-[4px] bubble-tail-l`
+                                                }
+                                                ${msg.type === 'text' ? 'p-3 px-4' : 'p-2'}
+                                            `}>
+                                                {/* Sender Name in groups */}
+                                                {!msg.isMe && circle?.type === 'group' && (
+                                                    <p className="text-[9px] font-bold text-sacred-gold/60 uppercase tracking-widest mb-1.5 ml-1">{msg.senderName}</p>
+                                                )}
+                                                
+                                                {msg.type === 'text' && (
+                                                    <div className="flex flex-wrap items-end gap-x-6 gap-y-1">
+                                                        <p className="text-[16px] leading-relaxed py-0.5 min-w-[50px] font-serif italic">
+                                                            {msg.text}
+                                                        </p>
+                                                        <div className="ml-auto flex items-center gap-1.5 pb-0.5">
+                                                            <span className="text-[10px] text-white/30 font-medium whitespace-nowrap">
+                                                                {msg.timestamp?.toDate ? msg.timestamp.toDate().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false }) : '..:..'}
+                                                            </span>
+                                                            {msg.isMe && (
+                                                                msg.status === 'read' ? <CheckCheck size={14} className="text-sacred-gold" /> :
+                                                                msg.status === 'delivered' ? <CheckCheck size={14} className="text-white/40" /> :
+                                                                <Check size={14} className="text-white/40" />
+                                                            )}
+                                                        </div>
+                                                    </div>
+                                                )}
+
+                                                {msg.type !== 'text' && (
+                                                    <div className="space-y-2">
+                                                        {msg.type === 'verse' && (
+                                                            <BibleVerseCard 
+                                                                reference={msg.extras?.verseReference || ""} 
+                                                                content={msg.extras?.verseContent || ""} 
+                                                                isMe={msg.isMe} 
+                                                            />
+                                                        )}
+                                                        {msg.type === 'prayer' && (
+                                                            <PrayerRequestCard 
+                                                                author={msg.senderName} 
+                                                                content={msg.text} 
+                                                                prayingCount={msg.extras?.prayerCount || 0}
+                                                                isMe={msg.isMe}
+                                                                hasJoined={msg.extras?.joinedUsers?.includes(user?.uid || "")}
+                                                                onJoin={() => id && user && chatService.joinPrayer(id, msg.id, user.uid)}
+                                                            />
+                                                        )}
+                                                        {msg.type === 'blessing' && (
+                                                            <BlessingBubble text={msg.text} isMe={msg.isMe} />
+                                                        )}
+                                                        <div className="flex justify-end items-center gap-2 px-2 pb-1 pt-0.5">
+                                                            <span className="text-[9px] text-white/20 font-bold tracking-widest uppercase">
+                                                                {msg.timestamp?.toDate ? msg.timestamp.toDate().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false }) : ''}
+                                                            </span>
+                                                            {msg.isMe && (
+                                                                msg.status === 'read' ? <CheckCheck size={12} className="text-sacred-gold" /> :
+                                                                msg.status === 'delivered' ? <CheckCheck size={12} className="text-white/40" /> :
+                                                                <Check size={12} className="text-white/40" />
+                                                            )}
+                                                        </div>
+                                                    </div>
                                                 )}
                                             </div>
                                         </div>
-                                    )}
-
-                                    {msg.type !== 'text' && (
-                                        <div className="space-y-2">
-                                            {msg.type === 'verse' && (
-                                                <BibleVerseCard 
-                                                    reference={msg.extras?.verseReference || ""} 
-                                                    content={msg.extras?.verseContent || ""} 
-                                                    isMe={msg.isMe} 
-                                                />
-                                            )}
-                                            {msg.type === 'prayer' && (
-                                                <PrayerRequestCard 
-                                                    author={msg.senderName} 
-                                                    content={msg.text} 
-                                                    prayingCount={msg.extras?.prayerCount || 0}
-                                                    isMe={msg.isMe}
-                                                    hasJoined={msg.extras?.joinedUsers?.includes(user?.uid || "")}
-                                                    onJoin={() => id && user && chatService.joinPrayer(id, msg.id, user.uid)}
-                                                />
-                                            )}
-                                            {msg.type === 'blessing' && (
-                                                <BlessingBubble text={msg.text} isMe={msg.isMe} />
-                                            )}
-                                            <div className="flex justify-end items-center gap-2 px-2 pb-1 pt-0.5">
-                                                <span className="text-[9px] text-white/20 font-bold tracking-widest uppercase">
-                                                    {msg.timestamp?.toDate ? msg.timestamp.toDate().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false }) : ''}
-                                                </span>
-                                                {msg.isMe && (
-                                                    msg.status === 'read' ? <CheckCheck size={12} className="text-sacred-gold" /> :
-                                                    msg.status === 'delivered' ? <CheckCheck size={12} className="text-white/40" /> :
-                                                    <Check size={12} className="text-white/40" />
-                                                )}
-                            <div key={gIdx} className="space-y-6">
-                                {/* Date Separator: Floating Glass Pill */}
-                                <div className="flex justify-center my-8">
-                                    <div className="bg-white/[0.03] backdrop-blur-xl px-5 py-1.5 rounded-full border border-white/5 shadow-lg">
-                                        <span className="text-[9px] font-bold text-white/40 uppercase tracking-[0.3em]">{group.date}</span>
-                                    </div>
+                                    ))}
                                 </div>
-
-                                {group.messages.map(msg => (
-                                    <div key={msg.id} className={`flex flex-col ${msg.isMe ? 'items-end' : 'items-start'} mb-2 scale-in relative`}>
-                                        <div className={`
-                                            max-w-[88%] relative shadow-2xl transition-all duration-500
-                                            ${msg.isMe 
-                                                ? `glass-panel-gold !bg-sacred-gold/10 text-white rounded-[20px] rounded-tr-[4px] bubble-tail-r` 
-                                                : `glass-panel-glow text-white/90 rounded-[20px] rounded-tl-[4px] bubble-tail-l`
-                                            }
-                                            ${msg.type === 'text' ? 'p-3 px-4' : 'p-2'}
-                                        `}>
-                                            {/* Sender Name in groups */}
-                                            {!msg.isMe && circle?.type === 'group' && (
-                                                <p className="text-[9px] font-bold text-sacred-gold/60 uppercase tracking-widest mb-1.5 ml-1">{msg.senderName}</p>
-                                            )}
-                                            
-                                            {msg.type === 'text' && (
-                                                <div className="flex flex-wrap items-end gap-x-6 gap-y-1">
-                                                    <p className="text-[16px] leading-relaxed py-0.5 min-w-[50px] font-serif italic">
-                                                        {msg.text}
-                                                    </p>
-                                                    <div className="ml-auto flex items-center gap-1.5 pb-0.5">
-                                                        <span className="text-[10px] text-white/30 font-medium whitespace-nowrap">
-                                                            {msg.timestamp?.toDate ? msg.timestamp.toDate().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false }) : '..:..'}
-                                                        </span>
-                                                        {msg.isMe && (
-                                                            msg.status === 'read' ? <CheckCheck size={14} className="text-sacred-gold" /> :
-                                                            msg.status === 'delivered' ? <CheckCheck size={14} className="text-white/40" /> :
-                                                            <Check size={14} className="text-white/40" />
-                                                        )}
-                                                    </div>
-                                                </div>
-                                            )}
-
-                                            {msg.type !== 'text' && (
-                                                <div className="space-y-2">
-                                                    {msg.type === 'verse' && (
-                                                        <BibleVerseCard 
-                                                            reference={msg.extras?.verseReference || ""} 
-                                                            content={msg.extras?.verseContent || ""} 
-                                                            isMe={msg.isMe} 
-                                                        />
-                                                    )}
-                                                    {msg.type === 'prayer' && (
-                                                        <PrayerRequestCard 
-                                                            author={msg.senderName} 
-                                                            content={msg.text} 
-                                                            prayingCount={msg.extras?.prayerCount || 0}
-                                                            isMe={msg.isMe}
-                                                            hasJoined={msg.extras?.joinedUsers?.includes(user?.uid || "")}
-                                                            onJoin={() => id && user && chatService.joinPrayer(id, msg.id, user.uid)}
-                                                        />
-                                                    )}
-                                                    {msg.type === 'blessing' && (
-                                                        <BlessingBubble text={msg.text} isMe={msg.isMe} />
-                                                    )}
-                                                    <div className="flex justify-end items-center gap-2 px-2 pb-1 pt-0.5">
-                                                        <span className="text-[9px] text-white/20 font-bold tracking-widest uppercase">
-                                                            {msg.timestamp?.toDate ? msg.timestamp.toDate().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false }) : ''}
-                                                        </span>
-                                                        {msg.isMe && (
-                                                            msg.status === 'read' ? <CheckCheck size={12} className="text-sacred-gold" /> :
-                                                            msg.status === 'delivered' ? <CheckCheck size={12} className="text-white/40" /> :
-                                                            <Check size={12} className="text-white/40" />
-                                                        )}
-                                                    </div>
-                                                </div>
-                                            )}
-                                        </div>
-                                    </div>
-                                ))}
-                            </div>
-                        ))}
+                            ))
+                        )}
                     </>
                 )}
             </main>
