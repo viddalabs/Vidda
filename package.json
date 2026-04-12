@@ -24,7 +24,7 @@
     "@capacitor/splash-screen": "^8.0.1",
     "@capacitor/status-bar": "^8.0.1",
     "@codetrix-studio/capacitor-google-auth": "^3.4.0-rc.4",
-    "@google/genai": "1.3.0",
+    "@google/generative-ai": "^0.21.0",
     "@huggingface/transformers": "^3.8.1",
     "@mediapipe/tasks-genai": "^0.10.26",
     "@mediapipe/tasks-text": "^0.10.32",

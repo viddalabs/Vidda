@@ -72,6 +72,7 @@ export const ElMaestro: React.FC = () => {
     const [messages, setMessages] = useState<ChatMessage[]>([]);
     const [isLoading, setIsLoading] = useState(false);
     const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+    const [error, setError] = useState<string | null>(null);
     
     const [conversations, setConversations] = useState<Conversation[]>([]);
     const [currentChatId, setCurrentChatId] = useState<string | null>(null);
@@ -303,6 +304,7 @@ export const ElMaestro: React.FC = () => {
         const updatedMessages = [...messages, userMsg];
         setMessages(updatedMessages);
         setInput("");
+        setError(null);
         baseTextRef.current = "";
         interimTextRef.current = "";
         setIsLoading(true);
@@ -336,8 +338,9 @@ export const ElMaestro: React.FC = () => {
             const finalMessages = [...updatedMessages, aiMsg];
             setMessages(finalMessages);
             if (!isTemporary) saveConversation(finalMessages, activeChatId);
-        } catch (error) {
+        } catch (error: any) {
             console.error("Error en la comunicación con El Guía:", error);
+            setError(error.message || "Lo siento, hijo. Ha ocurrido un error en la conexión. Inténtalo de nuevo.");
         } finally {
             setIsLoading(false);
         }
@@ -433,6 +436,13 @@ export const ElMaestro: React.FC = () => {
                         </div>
                     )}
                     {isLoading && <div className="flex items-center gap-2 animate-pulse pl-4 mt-8">{[1, 2, 3].map(i => <div key={i} className="size-1 bg-sacred-gold rounded-full"></div>)}</div>}
+                    
+                    {error && (
+                        <div className="mx-4 mt-6 p-4 rounded-2xl bg-red-500/10 border border-red-500/20 text-red-200 text-xs italic text-center animate-in fade-in slide-in-from-bottom-2">
+                            {error}
+                        </div>
+                    )}
+
                     {/* El espaciador final ahora es de un tamaño equilibrado para asegurar visibilidad por encima del teclado */}
                     <div ref={messagesEndRef} className={isKeyboardOpen ? "h-16" : "h-40"} />
                 </div>

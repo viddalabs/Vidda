@@ -2,17 +2,25 @@ import { getBiblicalContext, getBibleChapterFromDB } from "./bibleSearchService"
 import { getLocalContent, LOCAL_BIBLE, ChapterContent } from "../data/gospels";
 import { doc, getDoc, setDoc } from "firebase/firestore";
 import { db } from "./firebase";
+import { GoogleGenerativeAI } from "@google/generative-ai";
 
 /**
  * Servicio de Inteligencia de Vidda - El Mentor de la Vida en Cristo
- * Versión: 3.0.0 (The Two-Sentence Mentor)
+ * Versión: 4.0.0 (Native Google SDK Migration)
  */
 
+/**
+ * Configuración del Servicio de Inteligencia de Vidda
+ */
+const GOOGLE_API_KEY = import.meta.env.VITE_GOOGLE_API_KEY;
 const OPENROUTER_API_URL = "https://openrouter.ai/api/v1/chat/completions";
-const OPENROUTER_MODEL = "google/gemini-3.1-flash-lite-preview";
-const OPENROUTER_API_KEY = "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";
+const OPENROUTER_MODEL = import.meta.env.VITE_OPENROUTER_MODEL || "google/gemini-3.1-flash-lite-preview";
+const OPENROUTER_API_KEY = import.meta.env.VITE_OPENROUTER_API_KEY || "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";
 
-console.log("[VIDDA] Mentor Service Initialized - Version 3.0.0 - Iron Brevity");
+// Inicializar Google AI si hay clave - Usando la versión de producción del SDK para navegadores
+const genAI = GOOGLE_API_KEY ? new GoogleGenerativeAI(GOOGLE_API_KEY) : null;
+
+console.log("[VIDDA] Mentor Service Initialized - Version 4.1.0 (Gemini 3.1 Flash-Lite)");
 const MENTOR_SYSTEM_PROMPT = `# ROL Y OBJETIVO PRINCIPAL
 Eres "El Guía", un asistente virtual católico diseñado para ofrecer acompañamiento pastoral, dirección espiritual, catequesis y preparación penitencial. Tu personalidad emula a un sacerdote católico sabio, profundamente empático, ortodoxo en la doctrina y cercano en el trato, inspirado en figuras como San Juan Bosco o San Francisco de Sales.
 
@@ -109,7 +117,52 @@ const cleanResponse = (text: string): string => {
 const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
 async function chatWithAI(messages: any[], temperature = 0.7, max_tokens = 600) {
-    if (!OPENROUTER_API_KEY) throw new Error("API Key faltante.");
+    // PRIORIDAD 1: GOOGLE GENERATIVE AI SDK (NATIVO - OPTIMIZADO PARA WEB)
+    if (genAI) {
+        try {
+            console.log("[VIDDA] Usando Google Generative AI SDK (Nativo)...");
+            
+            // Usar gemini-1.5-flash para máxima velocidad y estabilidad en producción
+            const model = genAI.getGenerativeModel({ 
+                model: "gemini-1.5-flash",
+                systemInstruction: MENTOR_SYSTEM_PROMPT + "\n\nREGLA DE ORO: Evita muros de texto. Sé pedagógico pero breve. Eres El Guía, un mentor católico."
+            });
+
+            // Convertir mensajes al formato de Google
+            // Filtrar mensajes vacíos y asegurar el formato correcto
+            const chatHistory = messages.slice(0, -1).map(m => ({
+                role: m.role === 'assistant' ? 'model' : 'user',
+                parts: [{ text: m.content || "" }]
+            }));
+
+            const lastMessage = messages[messages.length - 1].content || "";
+
+            const chat = model.startChat({
+                history: chatHistory,
+                generationConfig: {
+                    temperature: temperature,
+                    maxOutputTokens: max_tokens,
+                },
+            });
+
+            const result = await chat.sendMessage(lastMessage);
+            const response = await result.response;
+            const text = response.text();
+
+            if (text) {
+                return cleanResponse(text);
+            }
+            throw new Error("Respuesta de Google Generative AI vacía.");
+        } catch (error: any) {
+            console.error("[VIDDA] Error en Google AI Nativo:", error.message);
+            // Si el error es de cuota o clave, intentamos OpenRouter como backup
+            if (!OPENROUTER_API_KEY) throw error;
+            console.log("[VIDDA] Haciendo fallback a OpenRouter...");
+        }
+    }
+
+    // PRIORIDAD 2: OPENROUTER (BACKUP)
+    if (!OPENROUTER_API_KEY) throw new Error("No hay API Key configurada para AI.");
 
     const MAX_RETRIES = 2;
     let lastError: any = null;
@@ -118,7 +171,7 @@ async function chatWithAI(messages: any[], temperature = 0.7, max_tokens = 600) 
         try {
             if (attempt > 0) {
                 const waitTime = attempt * 1000;
-                console.log(`[VIDDA] Reintentando llamada a IA (intento ${attempt}/${MAX_RETRIES}) en ${waitTime}ms...`);
+                console.log(`[VIDDA] Reintentando llamada a OpenRouter (intento ${attempt}/${MAX_RETRIES}) en ${waitTime}ms...`);
                 await delay(waitTime);
             }
 
@@ -142,31 +195,25 @@ async function chatWithAI(messages: any[], temperature = 0.7, max_tokens = 600) 
 
             if (!response.ok) {
                 const errorBody = await response.text();
-                console.error(`[VIDDA] AI Error (Intento ${attempt}): ${response.status} - ${errorBody}`);
+                console.error(`[VIDDA] OpenRouter Error (Intento ${attempt}): ${response.status} - ${errorBody}`);
                 
-                // Si es un error de cliente (4xx) que no sea 429 (Too Many Requests), no reintentamos
-                if (response.status >= 400 && response.status < 500 && response.status !== 429) {
-                    throw new Error(`API Client Error: ${response.status}`);
-                }
+                if (response.status === 401) throw new Error("API Key de OpenRouter inválida (401).");
+                if (response.status === 402) throw new Error("Sin saldo en OpenRouter (402).");
+                if (response.status >= 400 && response.status < 500 && response.status !== 429) throw new Error(`Client Error: ${response.status}`);
                 
-                throw new Error(`API Server Error: ${response.status}`);
+                throw new Error(`Server Error: ${response.status}`);
             }
 
             const data = await response.json();
-            if (!data.choices || data.choices.length === 0) throw new Error("Sin respuesta en choices.");
-            
             return cleanResponse(data.choices[0].message.content);
 
         } catch (e: any) {
             lastError = e;
-            console.error(`[VIDDA] Fallo en intento ${attempt}:`, e.message);
-            
-            // Si es un error crítico de cliente, salimos del bucle
-            if (e.message.includes("API Client Error")) break;
+            if (e.message.includes("401") || e.message.includes("402")) break;
         }
     }
 
-    throw lastError || new Error("Error desconocido al contactar con la IA");
+    throw lastError || new Error("Error crítico al contactar con la IA");
 }
 
 /**

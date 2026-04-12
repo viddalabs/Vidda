@@ -175,8 +175,8 @@ export const chatService = {
          return onSnapshot(typingCol, (snapshot) => {
               const now = Date.now();
               const typers = snapshot.docs
-                   .map(d => ({ id: d.id, ...d.data() }))
-                   .filter((t: any) => t.id !== currentUserId && (now - t.timestamp.toMillis() < 3000));
+                   .map(d => ({ id: d.id, ...d.data() } as any))
+                   .filter((t: any) => t.id !== currentUserId && (t.timestamp && now - t.timestamp.toMillis() < 3000));
               if (typers.length > 0) {
                    callback(typers[0].userName);
               } else {
