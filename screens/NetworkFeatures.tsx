@@ -740,8 +740,11 @@ export const CircleChatScreen: React.FC = () => {
                             </div>
                         ))}
                     </div>
-                )))}
-            </main>
+                ))
+            )}
+            </>
+        )}
+    </main>
 
             {/* Input Bar: Inspired by 'El Guía' Minimalist Footer */}
             <footer className="px-6 pt-3 pb-24 bg-[#050814]/95 border-t border-white/5 backdrop-blur-[40px] z-[70] shrink-0">
