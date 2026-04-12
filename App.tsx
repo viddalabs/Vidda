@@ -1,54 +1,95 @@
 import React, { useState, useEffect } from 'react';
-import { HashRouter, Routes, Route, useNavigate, useLocation } from 'react-router-dom';
+import { Routes, Route, HashRouter, useNavigate, useLocation } from 'react-router-dom';
 import { App as CapApp } from '@capacitor/app';
-import { SplashScreen } from './components/SplashScreen';
-import { InitialSetup } from './components/InitialSetup';
-import { Tutorial } from './components/Tutorial';
-import { HomeMain } from './screens/HomeMain';
-import { CaminoScreen, VerdadScreen, VidaScreen } from './screens/Sections';
-import { ElMaestro as ElGuia } from './screens/ElMaestro';
-import { Misiones, LecturaBiblica } from './screens/SubFeatures';
-import { CreationScanner } from './screens/CreationScanner';
-import { ProfileScreen } from './screens/ProfileScreen';
-import { SettingsScreen } from './screens/SettingsScreen';
-import { LaRedScreen, CircleChatScreen, MiracleWallScreen, CreateCircleScreen } from './screens/NetworkFeatures';
+import { Capacitor } from '@capacitor/core';
+import { StatusBar, Style } from '@capacitor/status-bar';
+import { SplashScreen as CapSplash } from '@capacitor/splash-screen';
+
+// Contextos
+import { AuthProvider, useAuth } from './context/AuthContext';
+import { HuellasProvider } from './context/HuellasContext';
+import { AudioProviderComponent } from './context/AudioContext';
+import { ShareProvider } from './context/ShareContext';
+
+// Componentes Base
+import BottomNav from './components/BottomNav';
+import SplashScreen from './components/SplashScreen';
+import InitialSetup from './components/InitialSetup';
+import Tutorial from './components/Tutorial';
+import GlobalMiniPlayer from './components/GlobalMiniPlayer';
+
+// Pantallas
+import HomeMain from './screens/HomeMain';
+import CaminoScreen from './screens/sections/CaminoScreen';
+import VerdadScreen from './screens/sections/VerdadScreen';
+import VidaScreen from './screens/sections/VidaScreen';
+import ActivityStats from './screens/ActivityStats';
+import { LecturaBiblica } from './screens/TruthFeatures'; 
 import { MyPrayersScreen, CreatePrayerScreen, PrayerRevealedScreen, PrayerPlayerScreen } from './screens/PrayerFeatures';
 import { RosaryScreen } from './screens/RosaryFeatures';
 import { MyAwakeningsScreen, ConfigureAwakeningScreen } from './screens/AwakeningFeatures';
-import { BeliefWorkshopScreen, CreateBeliefScreen } from './screens/BeliefFeatures';
-import { IdentifyPatternScreen, ForgivenessScreen, RenewMindResultScreen, VictoryLogScreen, OfrendaGratitudInputScreen, OfrendaGratitudResultadoScreen, OfrendaGratitudGalaxyScreen } from './screens/TruthFeatures';
-import { GratitudeInputScreen, GratitudeGalaxyScreen } from './screens/GratitudeFeatures';
-import { JournalScreen } from './screens/JournalScreen';
-import { ActivityStats } from './screens/ActivityStats';
-import { TuSenderoScreen } from './screens/TuSendero';
-import { HuellasProvider } from './context/HuellasContext';
-import { ShareProvider } from './context/ShareContext';
-import { AudioScreen } from './screens/AudioFeatures';
-import { AudioProviderComponent } from './context/AudioContext';
-import { BottomNav } from './components/BottomNav';
-import { GlobalMiniPlayer } from './components/GlobalMiniPlayer';
-import { AuthProvider, useAuth } from './context/AuthContext';
-import { AuthScreen } from './screens/AuthScreen';
-import { SplashScreen as CapSplash } from '@capacitor/splash-screen';
-import { StatusBar, Style } from '@capacitor/status-bar';
-import { Capacitor } from '@capacitor/core';
-import { LocalNotifications } from '@capacitor/local-notifications';
+import { 
+  BeliefWorkshopScreen, 
+  CreateBeliefScreen, 
+  IdentifyPatternScreen, 
+  RenewMindResultScreen, 
+  VictoryLogScreen 
+} from './screens/BeliefFeatures';
+import { 
+    OfrendaGratitudGalaxyScreen, 
+    OfrendaGratitudInputScreen, 
+    OfrendaGratitudResultadoScreen,
+    ForgivenessScreen,
+    GratitudeInputScreen,
+    GratitudeGalaxyScreen
+} from './screens/GratitudeFeatures';
+import LaRedScreen from './screens/NetworkFeatures';
+import CircleChatScreen from './screens/CircleChatScreen';
+import MiracleWallScreen from './screens/MiracleWallScreen';
+import CreateCircleScreen from './screens/CreateCircleScreen';
+import AudioScreen from './screens/AudioFeatures';
+import JournalScreen from './screens/JournalScreen';
+import ElGuia from './screens/ElGuia';
+import TuSenderoScreen from './screens/TuSendero';
+import Misiones from './screens/Misiones';
+import CreationScanner from './screens/CreationScanner';
+import ProfileScreen from './screens/ProfileScreen';
+import SettingsScreen from './screens/SettingsScreen';
+import AuthScreen from './screens/AuthScreen';
 
-// Componente para manejar notificaciones locales
+// Mock de la oracin de escaneo corporal (se podra mover a data/)
+const BODY_SCAN_PRAYER = {
+    id: 'body-scan-001',
+    title: 'Escaneo Corporal del Espritu',
+    category: 'Reposo',
+    duration: '12:45',
+    audioUrl: 'https://firebasestorage.googleapis.com/v0/b/vidda-app.appspot.com/o/audios%2Fprayers%2Freposo_body_scan.mp3?alt=media',
+    description: 'Una meditacin guiada para entregar cada parte de tu cuerpo al Seor antes de dormir.',
+};
+
+// Componente para manejar notificaciones entrantes y deep links
 const NotificationHandler = () => {
     const navigate = useNavigate();
 
     useEffect(() => {
-        if (!Capacitor.isNativePlatform()) return;
+        const listener = CapApp.addListener('appRestoredResult', (data) => {
+            console.log('[VIDDA] App restored with data:', data);
+        });
 
-        const listener = LocalNotifications.addListener('localNotificationActionPerformed', (action) => {
-            const data = action.notification.extra;
-            if (data && data.type === 'reposo') {
-                // Navigate to a dedicated body scan player when tapping the reposo notification
-                const BODY_SCAN_PRAYER = {
-                    id: 'reposo-scan',
-                    title: "Escaneo Corporal",
-                    content: "Señor, en esta noche entrego cada parte de mi ser a tu cuidado. Relajo mis pies, sabiendo que tú guías mi camino. Relajo mis piernas, descansando de mi labor. Relajo mi abdomen y pecho, respirando tu paz que sobrepasa todo entendimiento. Mis brazos descansan, sabiendo que mis batallas son tuyas. Y mi mente se silencia, confiando en que tú no duermes ni te adormeces por cuidarme.",
+        CapApp.addListener('appUrlOpen', (data) => {
+            console.log('[VIDDA] App opened with URL:', data.url);
+            // Lgica para navegar segn el deep link
+            if (data.url.includes('notificacion-oracion')) {
+                navigate('/oracion-reproductor', { state: { prayer: BODY_SCAN_PRAYER } });
+            }
+        });
+
+        // Simular respuesta a eventos especficos (esto se integrara con Firebase Cloud Messaging)
+        window.addEventListener('vidda-intent', (e: any) => {
+            const data = e.detail;
+            if (data && data.type === 'oracion_noche') {
+                const prayer = {
+                    ...BODY_SCAN_PRAYER,
                     type: "Reposo"
                 };
                 navigate('/oracion-reproductor', { state: { prayer: BODY_SCAN_PRAYER } });
@@ -65,7 +106,7 @@ const NotificationHandler = () => {
     return null;
 };
 
-// Componente para manejar el botón de atrás de Android / Gesto de atrás
+// Componente para manejar el botn de atrǭs de Android / Gesto de atrǭs
 const BackButtonHandler = () => {
     const navigate = useNavigate();
     const location = useLocation();
@@ -76,13 +117,13 @@ const BackButtonHandler = () => {
         const handleBackButton = async () => {
             // Si estamos en la pantalla de inicio (Home), salimos de la app
             if (location.pathname === '/' || location.pathname === '/inicio') {
-                console.log("[VIDDA] Saliendo de la app desde Inicio...");
+                console.log(\"[VIDDA] Saliendo de la app desde Inicio...\");
                 CapApp.exitApp();
             } else if (['/camino', '/verdad', '/vida', '/la-red'].includes(location.pathname)) {
-                // Si estamos en una de las pestañas principales, volvemos siempre a Inicio
+                // Si estamos en una de las pestaas principales, volvemos siempre a Inicio
                 navigate('/');
             } else {
-                // Para el resto de pantallas profundas, vamos hacia atrás en el historial
+                // Para el resto de pantallas profundas, vamos hacia atrǭs en el historial
                 navigate(-1);
             }
         };
@@ -97,7 +138,7 @@ const BackButtonHandler = () => {
     return null;
 };
 
-// Un pequeño componente para manejar la redirección inicial post-login
+// Un pequeo componente para manejar la redireccin inicial post-login
 const LoginRedirectHandler = ({ children }: { children: React.ReactNode }) => {
     const navigate = useNavigate();
     useEffect(() => {
@@ -173,43 +214,43 @@ const AppContent: React.FC = () => {
                             {showTutorial && <Tutorial onComplete={handleTutorialComplete} />}
                             <GlobalMiniPlayer />
                             <Routes>
-                                <Route path="/" element={<HomeMain />} />
-                                <Route path="/camino" element={<CaminoScreen />} />
-                                <Route path="/verdad" element={<VerdadScreen />} />
-                                <Route path="/vida" element={<VidaScreen />} />
-                                <Route path="/estadisticas" element={<ActivityStats />} />
-                                <Route path="/lectura-biblica" element={<LecturaBiblica />} />
-                                <Route path="/mis-oraciones" element={<MyPrayersScreen />} />
-                                <Route path="/crear-oracion" element={<CreatePrayerScreen />} />
-                                <Route path="/oracion-revelada" element={<PrayerRevealedScreen />} />
-                                <Route path="/oracion-reproductor" element={<PrayerPlayerScreen />} />
-                                <Route path="/rezar-rosario" element={<RosaryScreen />} />
-                                <Route path="/mis-despertares" element={<MyAwakeningsScreen />} />
-                                <Route path="/configurar-despertar" element={<ConfigureAwakeningScreen />} />
-                                <Route path="/taller-creencias" element={<BeliefWorkshopScreen />} />
-                                <Route path="/crear-creencia" element={<CreateBeliefScreen />} />
-                                <Route path="/identificar-patron" element={<IdentifyPatternScreen />} />
-                                <Route path="/renovacion-resultado" element={<RenewMindResultScreen />} />
-                                <Route path="/victorias" element={<VictoryLogScreen />} />
-                                <Route path="/ofrenda-gratitud-galaxia" element={<OfrendaGratitudGalaxyScreen />} />
-                                <Route path="/ofrenda-gratitud-input" element={<OfrendaGratitudInputScreen />} />
-                                <Route path="/ofrenda-gratitud-resultado" element={<OfrendaGratitudResultadoScreen />} />
-                                <Route path="/el-perdon" element={<ForgivenessScreen />} />
-                                <Route path="/mi-gratitud" element={<GratitudeInputScreen />} />
-                                <Route path="/gratitud-galaxia" element={<GratitudeGalaxyScreen />} />
-                                <Route path="/la-red" element={<LaRedScreen />} />
-                                <Route path="/chat-circulo/:id" element={<CircleChatScreen />} />
-                                <Route path="/muro-milagros" element={<MiracleWallScreen />} />
-                                <Route path="/crear-circulo" element={<CreateCircleScreen />} />
-                                <Route path="/audio" element={<AudioScreen />} />
-                                <Route path="/diario" element={<JournalScreen />} />
-                                <Route path="/el-guia" element={<ElGuia />} />
-                                <Route path="/tu-sendero" element={<TuSenderoScreen />} />
-                                <Route path="/misiones" element={<Misiones />} />
-                                <Route path="/creation-scanner" element={<CreationScanner />} />
-                                <Route path="/perfil" element={<ProfileScreen />} />
-                                <Route path="/ajustes" element={<SettingsScreen />} />
-                                <Route path="*" element={<HomeMain />} />
+                                <Route path=\"/\" element={<HomeMain />} />
+                                <Route path=\"/camino\" element={<CaminoScreen />} />
+                                <Route path=\"/verdad\" element={<VerdadScreen />} />
+                                <Route path=\"/vida\" element={<VidaScreen />} />
+                                <Route path=\"/estadisticas\" element={<ActivityStats />} />
+                                <Route path=\"/lectura-biblica\" element={<LecturaBiblica />} />
+                                <Route path=\"/mis-oraciones\" element={<MyPrayersScreen />} />
+                                <Route path=\"/crear-oracion\" element={<CreatePrayerScreen />} />
+                                <Route path=\"/oracion-revelada\" element={<PrayerRevealedScreen />} />
+                                <Route path=\"/oracion-reproductor\" element={<PrayerPlayerScreen />} />
+                                <Route path=\"/rezar-rosario\" element={<RosaryScreen />} />
+                                <Route path=\"/mis-despertares\" element={<MyAwakeningsScreen />} />
+                                <Route path=\"/configurar-despertar\" element={<ConfigureAwakeningScreen />} />
+                                <Route path=\"/taller-creencias\" element={<BeliefWorkshopScreen />} />
+                                <Route path=\"/crear-creencia\" element={<CreateBeliefScreen />} />
+                                <Route path=\"/identificar-patron\" element={<IdentifyPatternScreen />} />
+                                <Route path=\"/renovacion-resultado\" element={<RenewMindResultScreen />} />
+                                <Route path=\"/victorias\" element={<VictoryLogScreen />} />
+                                <Route path=\"/ofrenda-gratitud-galaxia\" element={<OfrendaGratitudGalaxyScreen />} />
+                                <Route path=\"/ofrenda-gratitud-input\" element={<OfrendaGratitudInputScreen />} />
+                                <Route path=\"/ofrenda-gratitud-resultado\" element={<OfrendaGratitudResultadoScreen />} />
+                                <Route path=\"/el-perdon\" element={<ForgivenessScreen />} />
+                                <Route path=\"/mi-gratitud\" element={<GratitudeInputScreen />} />
+                                <Route path=\"/gratitud-galaxia\" element={<GratitudeGalaxyScreen />} />
+                                <Route path=\"/la-red\" element={<LaRedScreen />} />
+                                <Route path=\"/chat-circulo/:id\" element={<CircleChatScreen />} />
+                                <Route path=\"/muro-milagros\" element={<MiracleWallScreen />} />
+                                <Route path=\"/crear-circulo\" element={<CreateCircleScreen />} />
+                                <Route path=\"/audio\" element={<AudioScreen />} />
+                                <Route path=\"/diario\" element={<JournalScreen />} />
+                                <Route path=\"/el-guia\" element={<ElGuia />} />
+                                <Route path=\"/tu-sendero\" element={<TuSenderoScreen />} />
+                                <Route path=\"/misiones\" element={<Misiones />} />
+                                <Route path=\"/creation-scanner\" element={<CreationScanner />} />
+                                <Route path=\"/perfil\" element={<ProfileScreen />} />
+                                <Route path=\"/ajustes\" element={<SettingsScreen />} />
+                                <Route path=\"*\" element={<HomeMain />} />
                             </Routes>
                             <BottomNav />
                         </LoginRedirectHandler>
