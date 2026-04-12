@@ -1,0 +1,242 @@
+const functions = require('firebase-functions');
+const admin = require('firebase-admin');
+const Parser = require('rss-parser');
+const cors = require('cors')({ origin: true });
+const cheerio = require('cheerio');
+const crypto = require('crypto');
+
+admin.initializeApp();
+const db = admin.firestore();
+
+const parser = new Parser({
+    headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36',
+    },
+    timeout: 30000,
+});
+
+/**
+ * Traduce texto de forma eficiente usando el endpoint público de Google Translate (GTX)
+ * Soporta textos largos dividiéndolos en fragmentos si es necesario.
+ */
+async function translateText(text, target = 'es') {
+    if (!text || text.trim() === "") return text;
+    
+    // Si el texto es corto, traducir directamente
+    if (text.length < 3000) {
+        return await _translateChunk(text, target);
+    }
+
+    // Si es largo, dividir por párrafos para no exceder límites de la API GTX
+    const chunks = text.split('\n');
+    let translatedChunks = [];
+    let currentChunk = "";
+
+    for (const chunk of chunks) {
+        if ((currentChunk.length + chunk.length) < 3000) {
+            currentChunk += chunk + '\n';
+        } else {
+            translatedChunks.push(await _translateChunk(currentChunk, target));
+            currentChunk = chunk + '\n';
+        }
+    }
+    if (currentChunk) {
+        translatedChunks.push(await _translateChunk(currentChunk, target));
+    }
+
+    return translatedChunks.join('\n');
+}
+
+async function _translateChunk(text, target) {
+    try {
+        const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=${target}&dt=t&q=${encodeURIComponent(text)}`;
+        const response = await fetch(url);
+        if (!response.ok) return text;
+        const data = await response.json();
+        return data[0].map(item => item[0]).join('');
+    } catch (e) {
+        console.error('Error de traducción chunk:', e.message);
+        return text;
+    }
+}
+
+async function scrapeArticle(url) {
+    try {
+        const response = await fetch(url, {
+            headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) ' }
+        });
+        const html = await response.text();
+        const $ = cheerio.load(html);
+
+        // Buscar imagen destacada (og:image es lo más fiable)
+        let thumbnail = $('meta[property="og:image"]').attr('content') || 
+                        $('meta[name="twitter:image"]').attr('content') || "";
+
+        // Seleccionar el contenedor principal
+        const articleRoot = $('.entry-content').length ? $('.entry-content') : ($('article').length ? $('article') : $('.post-content'));
+        
+        // ELIMINAR BASURA (Social, etiquetas, anuncios)
+        articleRoot.find('.sharedaddy, .sd-block, .social-share, .tags, .categories, .related-posts, script, style, .ad-unit').remove();
+        
+        // Extraer texto preservando párrafos
+        let contentChunks = [];
+        articleRoot.find('p').each((i, el) => {
+            const text = $(el).text().trim();
+            if (text.length > 20) contentChunks.push(text);
+        });
+
+        let content = contentChunks.join('\n\n');
+        
+        // Si no encontramos párrafos específicos, usamos el texto plano limitado
+        if (!content) {
+            content = articleRoot.text();
+            content = content.replace(/\s\s+/g, '\n\n').trim();
+        }
+
+        // Limpieza de palabras bloqueadas
+        const junkWords = [/COMPARTE/gi, /ETIQUETAS/gi, /TAGS/gi, /SHARE/gi, /ADVERTISEMENT/gi, /ANUNCIO/gi, /COPYRIGHT/gi];
+        junkWords.forEach(word => {
+            content = content.replace(word, '');
+        });
+        
+        // Truncar si es excesivo para traducción (8000 caracteres razonable)
+        if (content.length > 8000) content = content.substring(0, 8000) + "...";
+
+        return { thumbnail, content };
+    } catch (e) {
+        console.error("Error scrapeando artículo:", e.message);
+        return { thumbnail: "", content: "" };
+    }
+}
+
+exports.getPodcastFeed = functions.https.onRequest((req, res) => {
+    return cors(req, res, async () => {
+        const url = req.query.url;
+
+        if (!url) {
+            return res.status(400).send('Falta el parámetro URL');
+        }
+
+        try {
+            console.log(`Petición Proxy Podcast: ${url}`);
+            const feed = await parser.parseURL(url);
+
+            const episodes = feed.items.map(item => {
+                const audioUrl = item.enclosure?.url || item.link || "";
+                const thumbnail = item.itunes?.image?.href || item.image?.url || feed.itunes?.image?.href || feed.image?.url || "";
+
+                return {
+                    title: item.title || "Sin título",
+                    description: item.contentSnippet || item.content || "Sin descripción",
+                    audioUrl: audioUrl,
+                    pubDate: item.pubDate || "Fecha desconocida",
+                    duration: item.itunes?.duration || "Audio",
+                    thumbnail: thumbnail
+                };
+            }).filter(ep => ep.audioUrl && (ep.audioUrl.includes('http') || ep.audioUrl.includes('anchor')));
+
+            return res.status(200).json({
+                metadata: {
+                    title: feed.title,
+                    description: feed.description,
+                    image: feed.itunes?.image?.href || feed.image?.url || ""
+                },
+                episodes: episodes
+            });
+
+        } catch (error) {
+            console.error('Error Proxy Podcast:', error.message);
+            return res.status(500).json({ error: error.message });
+        }
+    });
+});
+
+/**
+ * Endpoint para Noticias con traducción y caché en Firestore
+ */
+exports.getNewsFeed = functions.https.onRequest((req, res) => {
+    return cors(req, res, async () => {
+        const url = req.query.url;
+        const category = req.query.category || "General";
+
+        if (!url) {
+            return res.status(400).send('Falta el parámetro URL');
+        }
+
+        try {
+            console.log(`Sincronizando Noticias (${category}): ${url}`);
+            const feed = await parser.parseURL(url);
+            
+            // Procesamos los primeros 10 elementos en paralelo para mayor velocidad
+            const items = feed.items.slice(0, 10);
+            
+            const processedItems = await Promise.all(items.map(async (item) => {
+                try {
+                    const itemId = crypto.createHash('md5').update(item.link || item.title || Math.random().toString()).digest('hex');
+                    const docRef = db.collection('news_cache').doc(itemId);
+                    
+                    try {
+                        const doc = await docRef.get();
+                        if (doc.exists) {
+                            return doc.data();
+                        }
+                    } catch (e) {
+                        console.error("Error leyendo caché:", e.message);
+                    }
+
+                    // Si no está en caché: Scrapear, Procesar y Traducir
+                    const { thumbnail: scrapedImg, content: scrapedContent } = await scrapeArticle(item.link);
+                    
+                    const originalDesc = (item.contentSnippet || item.content || "").replace(/<[^>]+>/g, '').substring(0, 500);
+                    const finalContent = scrapedContent || originalDesc;
+
+                    // Traducir todo en paralelo
+                    const [translatedTitle, translatedDesc, translatedFull] = await Promise.all([
+                        translateText(item.title).catch(() => item.title),
+                        translateText(originalDesc).catch(() => originalDesc),
+                        translateText(finalContent).catch(() => finalContent)
+                    ]);
+
+                    // Imagen: Prioridad og:image > enclosure > rss:content > content:src
+                    let thumbnail = scrapedImg || item.enclosure?.url || "";
+                    if (!thumbnail && item['media:content']) {
+                        thumbnail = item['media:content'].$.url || item['media:content'][0]?.$.url || "";
+                    }
+                    if (!thumbnail && item.content) {
+                        const match = item.content.match(/src="([^"]+)"/);
+                        if (match) thumbnail = match[1];
+                    }
+
+                    const newsData = {
+                        id: itemId,
+                        title: translatedTitle || item.title,
+                        description: translatedDesc || originalDesc,
+                        content: translatedFull || translatedDesc, // Crónica completa
+                        url: item.link,
+                        thumbnail: thumbnail || "",
+                        pubDate: item.pubDate || "Reciente",
+                        category: category,
+                        timestamp: admin.firestore.FieldValue.serverTimestamp()
+                    };
+
+                    // Guardar en caché sin bloquear la respuesta
+                    docRef.set(newsData).catch(e => console.error("Error guardando caché:", e.message));
+                    
+                    return newsData;
+                } catch (itemError) {
+                    console.error("Error procesando noticia individual:", itemError.message);
+                    return null; // Fallback para este item individual
+                }
+            }));
+
+            // Filtrar posibles nulos y enviar
+            const validItems = processedItems.filter(i => i !== null);
+            console.log(`Éxito: ${validItems.length} noticias enviadas.`);
+            return res.status(200).json(validItems);
+
+        } catch (error) {
+            console.error('Error crítico en Feed de Noticias:', error.message);
+            return res.status(500).json([]); // Retornamos array vacío para no romper el cliente
+        }
+    });
+});

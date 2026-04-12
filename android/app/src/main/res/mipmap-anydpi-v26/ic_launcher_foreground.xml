@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    
+    <!-- Bold 'V' symbol for Vidda -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M24.5,22 L46,86 L62,86 L83.5,22 L67.5,22 L54,66 L40.5,22 Z" />
+        
+</vector>

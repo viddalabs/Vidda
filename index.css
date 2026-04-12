@@ -1,0 +1,83 @@
+/* Vidda Custom Styles */
+@layer base {
+  :root {
+    --safe-area-top: env(safe-area-inset-top, 0px);
+    --safe-area-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+
+  body {
+    margin: 0;
+    padding: 0;
+    height: 100vh;
+    width: 100vw;
+    overflow: hidden;
+    overscroll-behavior: none;
+    padding-top: var(--safe-area-top);
+    padding-bottom: var(--safe-area-bottom);
+    background: #0A0E29; /* Base color to avoid white flashes */
+  }
+
+  @keyframes jiggle {
+    0% { transform: rotate(-0.5deg); }
+    50% { transform: rotate(0.5deg); }
+    100% { transform: rotate(-0.5deg); }
+  }
+
+  .animate-jiggle {
+    animation: jiggle 0.3s ease-in-out infinite;
+  }
+
+  .prayer-card-transition {
+    transition: transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.3s ease;
+  }
+
+  /* Chat Bubbles & Animations */
+  @keyframes sacred-pulse {
+    0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(200, 168, 112, 0.2); }
+    50% { transform: scale(1.02); box-shadow: 0 0 20px 5px rgba(200, 168, 112, 0.1); }
+    100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(200, 168, 112, 0); }
+  }
+
+  .animate-sacred-pulse {
+    animation: sacred-pulse 3s infinite ease-in-out;
+  }
+
+  /* Refined Tails for Glassmorphism */
+  .bubble-tail-r::after {
+    content: '';
+    position: absolute;
+    bottom: -1px;
+    right: -6px;
+    width: 12px;
+    height: 12px;
+    background: inherit;
+    border-right: inherit;
+    border-bottom: inherit;
+    clip-path: polygon(0% 100%, 0% 0%, 100% 100%);
+    z-index: 10;
+  }
+
+  .bubble-tail-l::after {
+    content: '';
+    position: absolute;
+    bottom: -1px;
+    left: -6px;
+    width: 12px;
+    height: 12px;
+    background: inherit;
+    border-left: inherit;
+    border-bottom: inherit;
+    clip-path: polygon(100% 100%, 0% 100%, 100% 0%);
+    z-index: 10;
+  }
+
+  .scale-in {
+    animation: scale-in 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+  }
+
+  @keyframes scale-in {
+    from { opacity: 0; transform: scale(0.95) translateY(10px); }
+    to { opacity: 1; transform: scale(1) translateY(0); }
+  }
+}

@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Vidda</string>
+    <string name="title_activity_main">Vidda</string>
+    <string name="package_name">app.vidda.santuario</string>
+    <string name="custom_url_scheme">app.vidda.santuario</string>
+    <string name="server_client_id">33590785805-1vngrhbicu2knpsbsar3alkhufmu708d.apps.googleusercontent.com</string>
+</resources>
+

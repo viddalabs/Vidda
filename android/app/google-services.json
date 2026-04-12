@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "33590785805",
+    "project_id": "vidda-4aca9",
+    "storage_bucket": "vidda-4aca9.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:33590785805:android:1970e944fa105e7c3a2244",
+        "android_client_info": {
+          "package_name": "app.vidda.santuario"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "33590785805-1vngrhbicu2knpsbsar3alkhufmu708d.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDdj8-PR_8kr_BxnAg0fbBIizQHqNWPBNM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "33590785805-1vngrhbicu2knpsbsar3alkhufmu708d.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

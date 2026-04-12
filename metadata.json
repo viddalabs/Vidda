@@ -1,0 +1,8 @@
+{
+  "name": "Vidda",
+  "description": "Una aplicación de desarrollo espiritual cristiano que guía al usuario a través del Camino, la Verdad y la Vida.",
+  "requestFramePermissions": [
+    "camera",
+    "microphone"
+  ]
+}

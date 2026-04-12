@@ -1,0 +1,16 @@
+{
+    "name": "functions",
+    "description": "Firebase Functions",
+    "main": "index.js",
+    "dependencies": {
+        "firebase-functions": "^6.0.0",
+        "firebase-admin": "^12.0.0",
+        "rss-parser": "^3.13.0",
+        "cors": "^2.8.5",
+        "crypto": "^1.0.1",
+        "cheerio": "^1.0.0-rc.12"
+    },
+    "engines": {
+        "node": "20"
+    }
+}
