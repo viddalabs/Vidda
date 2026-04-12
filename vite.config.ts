@@ -58,12 +58,7 @@ export default defineConfig(({ mode }) => {
     ],
     define: {
       '__BUILD_TIME__': Date.now(),
-      'process.env.OPENROUTER_API_KEY': JSON.stringify(env.VITE_OPENROUTER_API_KEY || env.OPENROUTER_API_KEY || ''),
-      'process.env.VITE_OPENROUTER_API_KEY': JSON.stringify(env.VITE_OPENROUTER_API_KEY || env.OPENROUTER_API_KEY || ''),
-      'process.env.GROQ_API_KEY': JSON.stringify(env.GROQ_API_KEY || ''),
-      'process.env.API_KEY': JSON.stringify(env.GEMINI_API_KEY || ''),
-      'process.env.GEMINI_API_KEY': JSON.stringify(env.GEMINI_API_KEY || ''),
-      'process.env': '{}'
+      'global': 'window',
     },
     resolve: {
       alias: {

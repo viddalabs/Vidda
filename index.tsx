@@ -1,4 +1,5 @@
 import React from 'react';
+console.log('[VIDDA] Iniciando carga de index.tsx...');
 import ReactDOM from 'react-dom/client';
 import App from './App';
 

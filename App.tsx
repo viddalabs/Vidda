@@ -117,6 +117,14 @@ const AppContent: React.FC = () => {
     const [showTutorial, setShowTutorial] = useState(false);
 
     useEffect(() => {
+        // Timeout de seguridad para evitar quedarse en el splash si algo falla silenciosamente
+        const safetyTimeout = setTimeout(() => {
+            if (showSplash) {
+                console.warn("[VIDDA] Splash safety timeout triggered");
+                handleSplashComplete();
+            }
+        }, 6000);
+
         if ('serviceWorker' in navigator) {
             navigator.serviceWorker.getRegistrations().then(registrations => {
                 for (let registration of registrations) {
@@ -128,7 +136,9 @@ const AppContent: React.FC = () => {
         if (Capacitor.isNativePlatform()) {
             StatusBar.setStyle({ style: Style.Dark });
         }
-    }, []);
+
+        return () => clearTimeout(safetyTimeout);
+    }, [showSplash]);
 
     const handleSplashComplete = () => {
         if (Capacitor.isNativePlatform()) {
