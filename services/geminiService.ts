@@ -134,72 +134,87 @@ const cleanResponse = (text: string): string => {
 
 const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
-async function chatWithAI(messages: any[], temperature = 0.7, max_tokens = 600) {
-    // PRIORIDAD 1: GOOGLE GENERATIVE AI SDK (NATIVO - OPTIMIZADO PARA WEB)
-    const aiInstance = getGenAI();
-    if (aiInstance) {
-        try {
-            console.log("[VIDDA] Usando Google Generative AI SDK (Nativo)...");
-            
-            // Usar gemini-3.1-flash-lite-preview como indicó el usuario
-            const model = aiInstance.getGenerativeModel({ 
-                model: "gemini-3.1-flash-lite-preview",
-                systemInstruction: MENTOR_SYSTEM_PROMPT + "\n\nREGLA DE ORO: Evita muros de texto. Sé pedagógico pero breve. Eres El Guía, un mentor católico."
-            });
+const TIMEOUT_MS = 12000; // 12 segundos de gracia pastoral
 
-            // Convertir mensajes al formato de Google
-            // Filtrar mensajes vacíos y asegurar el formato correcto
-            const chatHistory = messages.slice(0, -1).map(m => ({
-                role: m.role === 'assistant' ? 'model' : 'user',
-                parts: [{ text: m.content || "" }]
-            }));
-
-            const lastMessage = messages[messages.length - 1].content || "";
-
-            const chat = model.startChat({
-                history: chatHistory,
-                generationConfig: {
-                    temperature: temperature,
-                    maxOutputTokens: max_tokens,
-                }
-            });
-
-            console.log("[VIDDA] Enviando mensaje a Google AI Nativo...");
-            const result = await chat.sendMessage(lastMessage);
-            const response = result.response;
-            return cleanResponse(response.text());
-
-        } catch (error: any) {
-            console.error("[VIDDA] Fallo Google AI Nativo:", error.message || error);
-            
-            // Si el error indica problema de API Key (401/403), lo reportamos específicamente
-            if (error.message?.includes("API_KEY_INVALID") || error.message?.includes("403")) {
-                console.error("[VIDDA] ALERTA: La Google API Key parece inválida o restringida.");
-            }
-
-            if (!OPENROUTER_API_KEY) {
-                console.error("[VIDDA] Sin clave de respaldo (OpenRouter). El servicio fallará.");
-                throw error;
-            }
-            console.warn("[VIDDA] Iniciando fallback a OpenRouter por error en Google AI...");
-        }
+/**
+ * Wrapper para fetch con timeout
+ */
+async function fetchWithTimeout(url: string, options: any) {
+    const controller = new AbortController();
+    const id = setTimeout(() => controller.abort(), TIMEOUT_MS);
+    try {
+        const response = await fetch(url, {
+            ...options,
+            signal: controller.signal
+        });
+        clearTimeout(id);
+        return response;
+    } catch (e: any) {
+        clearTimeout(id);
+        if (e.name === 'AbortError') throw new Error("TIMEOUT_ERROR");
+        throw e;
     }
+}
 
-    // PRIORIDAD 2: OPENROUTER (BACKUP)
-    if (!OPENROUTER_API_KEY) throw new Error("No hay API Key configurada para AI.");
-
+async function chatWithAI(messages: any[], temperature = 0.7, max_tokens = 600) {
     const MAX_RETRIES = 2;
     let lastError: any = null;
 
     for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
         try {
             if (attempt > 0) {
-                const waitTime = attempt * 1000;
-                console.log(`[VIDDA] Reintentando llamada a OpenRouter (intento ${attempt}/${MAX_RETRIES}) en ${waitTime}ms...`);
+                const waitTime = Math.pow(2, attempt) * 500; // Backoff exponencial suave
+                console.log(`[VIDDA] Reintentando IA (intento ${attempt}/${MAX_RETRIES}) en ${waitTime}ms...`);
                 await delay(waitTime);
             }
 
-            const response = await fetch(OPENROUTER_API_URL, {
+            // PRIORIDAD 1: GOOGLE GENERATIVE AI SDK (NATIVO)
+            const aiInstance = getGenAI();
+            if (aiInstance) {
+                try {
+                    console.log("[VIDDA] Llamada a Google SDK (Nativo)...");
+                    const model = aiInstance.getGenerativeModel({ 
+                        model: "gemini-3.1-flash-lite-preview",
+                        systemInstruction: MENTOR_SYSTEM_PROMPT + "\n\nREGLA DE ORO: Evita muros de texto. Sé pedagógico pero breve. Eres El Guía, un mentor católico."
+                    });
+
+                    const chatHistory = messages.slice(0, -1).map(m => ({
+                        role: m.role === 'assistant' ? 'model' : 'user',
+                        parts: [{ text: m.content || "" }]
+                    }));
+                    const lastMessage = messages[messages.length - 1].content || "";
+
+                    const chat = model.startChat({
+                        history: chatHistory,
+                        generationConfig: { temperature, maxOutputTokens: max_tokens }
+                    });
+
+                    // Timeout para el SDK (Promise.race)
+                    const result = await Promise.race([
+                        chat.sendMessage(lastMessage),
+                        new Promise((_, reject) => setTimeout(() => reject(new Error("TIMEOUT_ERROR")), TIMEOUT_MS))
+                    ]) as any;
+
+                    return cleanResponse(result.response.text());
+
+                } catch (sdkError: any) {
+                    console.warn("[VIDDA] SDK Nativo falló o excedió tiempo:", sdkError.message || sdkError);
+                    // Si es un error terminal de la API Key, saltamos al fallback directamente
+                    if (sdkError.message?.includes("API_KEY_INVALID") || sdkError.message?.includes("403")) {
+                        console.error("[VIDDA] Google API Key inválida. Forzando paso a OpenRouter.");
+                    } else if (attempt < MAX_RETRIES && sdkError.message === "TIMEOUT_ERROR") {
+                        // Si es timeout, dejamos que el bucle de reintento actúe
+                        throw sdkError;
+                    }
+                    // Si falla el SDK, intentamos OpenRouter en este mismo "intento" o en el siguiente
+                }
+            }
+
+            // PRIORIDAD 2: OPENROUTER (BACKUP)
+            if (!OPENROUTER_API_KEY) throw new Error("No hay API Key configurada para AI.");
+
+            console.log("[VIDDA] Llamada a OpenRouter (Backup)...");
+            const response = await fetchWithTimeout(OPENROUTER_API_URL, {
                 method: "POST",
                 headers: {
                     "Authorization": `Bearer ${OPENROUTER_API_KEY}`,
@@ -218,45 +233,35 @@ async function chatWithAI(messages: any[], temperature = 0.7, max_tokens = 600) 
             });
 
             if (!response.ok) {
+                const status = response.status;
                 const errorBody = await response.text();
-                console.error(`[VIDDA] OpenRouter Error (Intento ${attempt}): ${response.status} - ${errorBody}`);
                 
-                // Manejo específico del error "User not found" / 401
-                if (response.status === 401) {
-                    if (errorBody.includes("User not found")) {
-                        throw new Error("Cuenta de OpenRouter no encontrada o desactivada (401). Verifica tu cuenta.");
-                    }
-                    throw new Error("API Key de OpenRouter inválida (401).");
+                if (status === 401 || status === 402) {
+                    const msg = status === 401 ? "Error de autenticación OpenRouter" : "Sin saldo en OpenRouter";
+                    console.error(`[VIDDA] ERROR TERMINAL: ${msg}`);
+                    throw new Error(`TERMINAL_ERROR: ${msg}`);
                 }
                 
-                if (response.status === 402) throw new Error("Sin saldo en OpenRouter (402).");
-                if (response.status === 429) throw new Error("Límite de cuota excedido en OpenRouter (429).");
-                
-                if (response.status >= 400 && response.status < 500) {
-                    throw new Error(`Error de cliente OpenRouter (${response.status}): ${errorBody}`);
-                }
-                
-                throw new Error(`Error de servidor OpenRouter (${response.status})`);
+                if (status === 429) throw new Error("RATE_LIMIT_ERROR");
+                throw new Error(`API_ERROR: ${status}`);
             }
 
             const data = await response.json();
-            
-            if (!data.choices || data.choices.length === 0) {
-                console.error("[VIDDA] Respuesta de OpenRouter sin contenido:", data);
-                throw new Error("OpenRouter devolvió una respuesta vacía.");
-            }
+            if (!data.choices?.[0]?.message?.content) throw new Error("EMPTY_RESPONSE");
 
             return cleanResponse(data.choices[0].message.content);
 
         } catch (e: any) {
             lastError = e;
-            // No reintentamos si es un error de credenciales o saldo
-            if (e.message.includes("401") || e.message.includes("402") || e.message.includes("encontrada")) break;
+            console.error(`[VIDDA] Intento ${attempt} fallido:`, e.message);
+            
+            // Si el error es terminal (Auth/Saldo), no reintentes
+            if (e.message?.includes("TERMINAL_ERROR")) break;
         }
     }
 
-    console.error("[VIDDA] Agotados los intentos de IA. Error final:", lastError?.message);
-    throw lastError || new Error("Error crítico al contactar con la IA. Por favor, verifica tu conexión o configuración.");
+    console.error("[VIDDA] Agotados los reintentos de IA. Error final:", lastError?.message);
+    throw lastError || new Error("IA_UNAVAILABLE");
 }
 
 /**
