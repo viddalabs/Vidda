@@ -51,9 +51,12 @@ export interface UserProfile {
     email: string;
     initials: string;
     photoUrl?: string;
+    phoneNumber?: string;
+    phoneNumberHash?: string;
     tier: SubscriptionTier;
     joinDate: string;
     audioProvider?: AudioProvider;
+    lastSeen?: string;
 }
 
 export interface SpiritualProfile {

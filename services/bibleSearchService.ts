@@ -41,6 +41,78 @@ async function loadBibleJSON() {
 }
 
 /**
+ * Parses a string to identify if it's a biblical reference (e.g. "Juan 3:16")
+ */
+export const parseBiblicalReference = (query: string) => {
+    // Regex for: Book Chapter:Verse or Book Chapter:Verse-EndVerse
+    const refRegex = /^(.+?)\s+(\d+)(?::(\d+)(?:-(\d+))?)?$/i;
+    const match = query.match(refRegex);
+    
+    if (match) {
+        return {
+            book: match[1].trim(),
+            chapter: parseInt(match[2]),
+            verse: match[3] ? parseInt(match[3]) : undefined,
+            endVerse: match[4] ? parseInt(match[4]) : undefined
+        };
+    }
+    return null;
+};
+
+/**
+ * Perform a hybrid search: Exact reference or Semantic keyword search
+ */
+export const searchBible = async (query: string): Promise<BiblicalVerse[]> => {
+    const ref = parseBiblicalReference(query);
+    
+    if (ref) {
+        // Handle exact reference lookup
+        const bible = await loadBibleJSON();
+        if (bible) {
+            const normalizedBook = normalizeBookName(ref.book, bible);
+            const chapter = bible[normalizedBook]?.[ref.chapter.toString()];
+            
+            if (chapter) {
+                if (ref.verse) {
+                    const content = chapter[ref.verse.toString()];
+                    if (content) {
+                        return [{
+                            reference: `${normalizedBook} ${ref.chapter}:${ref.verse}`,
+                            content,
+                            similarity: '1.00'
+                        }];
+                    }
+                } else {
+                    // Return first 3 verses of chapter as summary if only book/chapter provided
+                    return Object.entries(chapter).slice(0, 3).map(([v, c]) => ({
+                        reference: `${normalizedBook} ${ref.chapter}:${v}`,
+                        content: c as string,
+                        similarity: '0.90'
+                    }));
+                }
+            }
+        }
+    }
+
+    // Fallback to keyword search
+    return getBiblicalContext(query);
+};
+
+const normalizeBookName = (book: string, bible: any): string => {
+    const bookMap: Record<string, string> = {
+        'Mateo': 'S. Mateo', 'Marcos': 'S. Marcos', 'Lucas': 'S. Lucas', 'Juan': 'S.Juan',
+        'San Mateo': 'S. Mateo', 'San Marcos': 'S. Marcos', 'San Lucas': 'S. Lucas', 'San Juan': 'S.Juan',
+        'Génesis': 'Génesis', 'Apocalipsis': 'Apocalipsis'
+    };
+    
+    const normalized = bookMap[book] || book;
+    if (bible[normalized]) return normalized;
+    
+    const keys = Object.keys(bible);
+    return keys.find(k => k.toLowerCase() === book.toLowerCase()) || normalized;
+};
+
+/**
  * Obtiene los 3 versículos más relevantes para una consulta usando el motor RAG local.
  */
 export const getBiblicalContext = async (query: string): Promise<BiblicalVerse[]> => {

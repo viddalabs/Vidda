@@ -103,9 +103,12 @@ export const chatService = {
     /**
      * Subscribes to messages in a circle with limit
      */
-    subscribeMessages: (circleId: string, userId: string, callback: (messages: Message[]) => void) => {
+    subscribeMessages: (circleId: string, userId: string, callback: (messages: Message[]) => void, onError?: (error: any) => void) => {
         const messagesRef = collection(db, "circles", circleId, "messages");
-        const q = query(messagesRef, orderBy("timestamp", "desc"), limit(30));
+        const q = query(
+            messagesRef, 
+            orderBy("timestamp", "asc")
+        );
 
         return onSnapshot(q, (snapshot) => {
             const messages: Message[] = snapshot.docs.map(doc => {
@@ -113,10 +116,14 @@ export const chatService = {
                 return {
                     id: doc.id,
                     ...data,
-                    isMe: data.senderId === userId
+                    // Blindaje total contra datos corruptos o nulos
+                    timestamp: data.timestamp || { toDate: () => new Date() },
+                    isMe: (data.senderId && userId) ? data.senderId.toString() === userId.toString() : false
                 } as Message;
-            }).reverse();
+            });
             callback(messages);
+        }, (error) => {
+            if (onError) onError(error);
         });
     },
 
@@ -238,5 +245,28 @@ export const chatService = {
             bgIcon: 'bg-white/5',
             iconColor: 'text-white/30'
         });
+    },
+    
+    /**
+     * Matches a list of phone volume hashes against the registered users
+     */
+    matchUsersByPhoneHashes: async (hashes: string[]) => {
+        if (hashes.length === 0) return [];
+        
+        const usersRef = collection(db, "users");
+        const results: UserProfile[] = [];
+        
+        // Firestore 'in' queries are limited to 30 items
+        const BATCH_SIZE = 30;
+        for (let i = 0; i < hashes.length; i += BATCH_SIZE) {
+            const batch = hashes.slice(i, i + BATCH_SIZE);
+            const q = query(usersRef, where("phoneNumberHash", "in", batch));
+            const snapshot = await getDocs(q);
+            snapshot.docs.forEach(doc => {
+                results.push({ uid: doc.id, ...doc.data() } as UserProfile);
+            });
+        }
+        
+        return results;
     }
 };

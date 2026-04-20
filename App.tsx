@@ -12,6 +12,7 @@ import { CreationScanner } from './screens/CreationScanner';
 import { ProfileScreen } from './screens/ProfileScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
 import { LaRedScreen, CircleChatScreen, MiracleWallScreen, CreateCircleScreen } from './screens/NetworkFeatures';
+import { ContactSyncScreen } from './screens/ContactSyncScreen';
 import { MyPrayersScreen, CreatePrayerScreen, PrayerRevealedScreen, PrayerPlayerScreen } from './screens/PrayerFeatures';
 import { RosaryScreen } from './screens/RosaryFeatures';
 import { MyAwakeningsScreen, ConfigureAwakeningScreen } from './screens/AwakeningFeatures';
@@ -211,6 +212,7 @@ const AppContent: React.FC = () => {
                                 <Route path="/chat-circulo/:id" element={<CircleChatScreen />} />
                                 <Route path="/muro-milagros" element={<MiracleWallScreen />} />
                                 <Route path="/crear-circulo" element={<CreateCircleScreen />} />
+                                <Route path="/sincronizar-contactos" element={<ContactSyncScreen />} />
                                 <Route path="/audio" element={<AudioScreen />} />
                                 <Route path="/diario" element={<JournalScreen />} />
                                 <Route path="/el-guia" element={<ElGuia />} />

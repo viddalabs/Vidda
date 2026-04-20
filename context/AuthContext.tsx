@@ -15,6 +15,7 @@ import { Capacitor } from '@capacitor/core';
 import { doc, setDoc, getDoc } from 'firebase/firestore';
 import { auth, db } from '../services/firebase';
 import { UserProfile, SubscriptionTier, AudioProvider } from '../types';
+import { hashString, normalizePhone } from '../services/crypto';
 
 interface AuthContextType {
     user: any;
@@ -22,8 +23,8 @@ interface AuthContextType {
     loading: boolean;
     login: (email: string, pass: string) => Promise<void>;
     loginWithGoogle: () => Promise<void>;
-    register: (email: string, pass: string, name: string) => Promise<void>;
-    updateProfileData: (data: { name?: string; photoURL?: string }) => Promise<void>;
+    register: (email: string, pass: string, name: string, phoneNumber?: string) => Promise<void>;
+    updateProfileData: (data: { name?: string; photoURL?: string; phoneNumber?: string }) => Promise<void>;
     logout: () => Promise<void>;
 }
 
@@ -116,9 +117,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
     };
 
-    const register = async (email: string, pass: string, name: string) => {
+    const register = async (email: string, pass: string, name: string, phoneNumber?: string) => {
         const res = await createUserWithEmailAndPassword(auth, email, pass);
         await updateProfile(res.user, { displayName: name });
+
+        let phoneNumberHash = '';
+        if (phoneNumber) {
+            phoneNumberHash = await hashString(normalizePhone(phoneNumber));
+        }
 
         const newProfile: UserProfile = {
             uid: res.user.uid,
@@ -127,14 +133,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             initials: name.split(' ').map(n => n[0]).join('').toUpperCase().substring(0, 2),
             tier: SubscriptionTier.FREE,
             joinDate: new Date().toISOString(),
-            audioProvider: AudioProvider.NONE
+            audioProvider: AudioProvider.NONE,
+            phoneNumber,
+            phoneNumberHash
         };
 
         await setDoc(doc(db, 'users', res.user.uid), newProfile);
         setUserProfile(newProfile);
     };
 
-    const updateProfileData = async (data: { name?: string; photoURL?: string }) => {
+    const updateProfileData = async (data: { name?: string; photoURL?: string; phoneNumber?: string }) => {
         if (!auth.currentUser) return;
 
         const updates: any = {};
@@ -151,6 +159,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             firestoreData.initials = data.name.split(' ').map(n => n[0]).join('').toUpperCase().substring(0, 2);
         }
         if (data.photoURL) firestoreData.photoUrl = data.photoURL;
+        if (data.phoneNumber) {
+            firestoreData.phoneNumber = data.phoneNumber;
+            firestoreData.phoneNumberHash = await hashString(normalizePhone(data.phoneNumber));
+        }
 
         await setDoc(docRef, firestoreData, { merge: true });
 
